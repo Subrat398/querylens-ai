@@ -272,16 +272,19 @@ div.stButton > button:hover {
 
 
 def _resolve_api_key(sidebar_override: str) -> str:
-    """Resolve Gemini API key from sidebar input, Streamlit secrets, or environment."""
+    """Resolve Gemini API key from sidebar input, environment (.env), or Streamlit secrets."""
     if sidebar_override and sidebar_override.strip():
         return sidebar_override.strip()
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if env_key:
+        return env_key
     try:
         secret_key = st.secrets.get("GEMINI_API_KEY", "")
         if secret_key:
             return str(secret_key).strip()
     except Exception:
         pass
-    return os.getenv("GEMINI_API_KEY", "").strip()
+    return ""
 
 
 def _render_styled_chart(result: AgentResult, key_suffix: str) -> None:
@@ -352,18 +355,16 @@ def _render_result_turn(result: AgentResult, turn_idx: int, max_retries: int) ->
     badge_txt = "✅ VERIFIED READ-ONLY" if is_pass else f"🛡️ {result.guardrail_status}"
     model_txt = result.model_used or "gemini"
 
-    st.markdown(
-        f"""
-        <div class="ql-telemetry">
-            <span class="ql-pill {badge_cls}">{badge_txt}</span>
-            <span class="ql-pill ql-pill-indigo">◈ {model_txt}</span>
-            <span class="ql-pill">↻ Retries: {result.retries}/{max_retries}</span>
-            <span class="ql-pill">⏱ {result.latency_ms:,} ms</span>
-            <span class="ql-pill">⊞ {result.total_tokens:,} tokens</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    telemetry_html = (
+        f'<div class="ql-telemetry">'
+        f'<span class="ql-pill {badge_cls}">{badge_txt}</span>'
+        f'<span class="ql-pill ql-pill-indigo">◈ {model_txt}</span>'
+        f'<span class="ql-pill">↻ Retries: {result.retries}/{max_retries}</span>'
+        f'<span class="ql-pill">⏱ {result.latency_ms:,} ms</span>'
+        f'<span class="ql-pill">⊞ {result.total_tokens:,} tokens</span>'
+        f'</div>'
     )
+    st.markdown(telemetry_html, unsafe_allow_html=True)
 
     if result.ok:
         st.markdown(f'<div class="ql-insight-box">{result.answer}</div>', unsafe_allow_html=True)
@@ -514,52 +515,45 @@ def main() -> None:
         if resolved_key
         else '<span class="ql-pill ql-pill-red">● Missing API Key</span>'
     )
-    st.markdown(
-        f"""
-        <div class="ql-topbar">
-            <div class="ql-brand-wrap">
-                <div class="ql-logo">Q</div>
-                <div>
-                    <div class="ql-title">QueryLens AI</div>
-                    <div class="ql-subtitle">Self-Correcting Text-to-SQL Copilot · Read-Only Guardrails</div>
-                </div>
-            </div>
-            <div class="ql-pills">
-                {conn_pill}
-                <span class="ql-pill ql-pill-indigo">◈ {model}</span>
-                <span class="ql-pill">🗄 {active_label}</span>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    topbar_html = (
+        f'<div class="ql-topbar">'
+        f'<div class="ql-brand-wrap">'
+        f'<div class="ql-logo">Q</div>'
+        f'<div>'
+        f'<div class="ql-title">QueryLens AI</div>'
+        f'<div class="ql-subtitle">Self-Correcting Text-to-SQL Copilot · Read-Only Guardrails</div>'
+        f'</div></div>'
+        f'<div class="ql-pills">'
+        f'{conn_pill}'
+        f'<span class="ql-pill ql-pill-indigo">◈ {model}</span>'
+        f'<span class="ql-pill">🗄 {active_label}</span>'
+        f'</div></div>'
     )
+    st.markdown(topbar_html, unsafe_allow_html=True)
 
     # Executive KPI Strip
     kpis: List[Dict[str, str]] = summary["kpis"]
     if kpis:
         cards_html = "".join(
-            f"""
-            <div class="ql-kpi-card">
-                <div class="ql-kpi-label">{k['label']}</div>
-                <div class="ql-kpi-value">{k['value']}</div>
-                <div class="ql-kpi-sub">{k['sub']}</div>
-            </div>
-            """
+            f'<div class="ql-kpi-card">'
+            f'<div class="ql-kpi-label">{k["label"]}</div>'
+            f'<div class="ql-kpi-value">{k["value"]}</div>'
+            f'<div class="ql-kpi-sub">{k["sub"]}</div>'
+            f'</div>'
             for k in kpis
         )
         st.markdown(f'<div class="ql-kpi-grid">{cards_html}</div>', unsafe_allow_html=True)
 
     # Empty State Starter Cards
     if not st.session_state["messages"] and not st.session_state["pending_prompt"]:
-        st.markdown(
-            """
-            <div class="ql-empty-hero">
-                <h3>Ask anything about your data in plain English</h3>
-                <p>QueryLens sends only your schema to Gemini, enforces read-only SQL guardrails, auto-heals query errors, and verifies every chart against real SQLite rows.</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        empty_html = (
+            '<div class="ql-empty-hero">'
+            '<h3>Ask anything about your data in plain English</h3>'
+            '<p>QueryLens sends only your schema to Gemini, enforces read-only SQL guardrails, '
+            'auto-heals query errors, and verifies every chart against real SQLite rows.</p>'
+            '</div>'
         )
+        st.markdown(empty_html, unsafe_allow_html=True)
 
         if data_mode == "Retail Analytics DB":
             col_a, col_b = st.columns(2)
@@ -600,7 +594,7 @@ def main() -> None:
 
     # Render Conversational History
     for idx, msg in enumerate(st.session_state["messages"]):
-        with st.chat_message(msg["role"], avatar="🧑‍💻" if msg["role"] == "user" else "◈"):
+        with st.chat_message(msg["role"]):
             if msg["role"] == "user":
                 st.markdown(f"**{msg['content']}**")
             else:
@@ -614,7 +608,7 @@ def main() -> None:
 
     if prompt:
         st.session_state["messages"].append({"role": "user", "content": prompt})
-        with st.chat_message("user", avatar="🧑‍💻"):
+        with st.chat_message("user"):
             st.markdown(f"**{prompt}**")
 
         # Build lightweight history of prior successful SQL turns for follow-ups
@@ -624,7 +618,7 @@ def main() -> None:
             if m["role"] == "assistant" and m["result"].ok
         ]
 
-        with st.chat_message("assistant", avatar="◈"):
+        with st.chat_message("assistant"):
             with st.spinner("Planning SQL · Verifying guardrails · Analyzing rows..."):
                 result = run_query_agent(
                     question=prompt,
