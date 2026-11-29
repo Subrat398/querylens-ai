@@ -8,7 +8,7 @@ import tempfile
 
 import pytest
 
-from db import execute_read_only_sql, get_schema_context, init_sample_db
+from db import execute_read_only_sql, get_dataset_summary, get_schema_context, init_sample_db
 from guardrails import validate_read_only_sql
 
 
@@ -57,6 +57,10 @@ def test_sample_db_read_only_execution() -> None:
 
         df = execute_read_only_sql(db_path, "SELECT COUNT(*) AS cnt FROM orders;")
         assert int(df["cnt"].iloc[0]) == 450
+
+        summary = get_dataset_summary(db_path)
+        assert summary["total_rows"] == 522
+        assert len(summary["kpis"]) == 4
 
         # Defense-in-depth: even bypassing validate_read_only_sql, SQLite URI mode=ro rejects writes
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)

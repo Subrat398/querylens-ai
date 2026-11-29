@@ -137,6 +137,7 @@ def _generate_sql_plan(
     schema_context: str,
     question: str,
     retry_context: Optional[str] = None,
+    chat_history: Optional[List[Dict[str, str]]] = None,
 ) -> tuple[SQLPlan, Dict[str, int], str]:
     """Call Gemini Interactions API with strict JSON Schema output to produce a SQLPlan."""
     system_instruction = (
@@ -149,10 +150,18 @@ def _generate_sql_plan(
         "5. Limit large unaggregated lists to at most 50 rows."
     )
 
-    prompt_parts = [
-        f"Database Schema:\n{schema_context}",
-        f"\nUser Question: {question}",
-    ]
+    prompt_parts = [f"Database Schema:\n{schema_context}"]
+    if chat_history:
+        recent = chat_history[-3:]
+        history_lines = [
+            f"- Previous Q: {item['question']} | SQL: {item.get('sql', '')}"
+            for item in recent
+            if item.get("question")
+        ]
+        if history_lines:
+            prompt_parts.append("\nRecent Conversation Context (use only if the user asks a follow-up):\n" + "\n".join(history_lines))
+
+    prompt_parts.append(f"\nUser Question: {question}")
     if retry_context:
         prompt_parts.append(
             f"\nPrevious SQL attempt failed with a SQLite error. Fix the SQL query:\n{retry_context}"
@@ -215,6 +224,7 @@ def run_query_agent(
     api_key: str,
     model: str = "gemini-4-hydrogen",
     max_retries: int = 2,
+    chat_history: Optional[List[Dict[str, str]]] = None,
 ) -> AgentResult:
     """Run the full Text-to-SQL pipeline: schema grounding -> guardrails -> self-correction -> summary."""
     started = time.perf_counter()
@@ -256,6 +266,7 @@ def run_query_agent(
                 schema_context=schema_context,
                 question=question.strip(),
                 retry_context=retry_context,
+                chat_history=chat_history,
             )
             total_in += usage["input"]
             total_out += usage["output"]

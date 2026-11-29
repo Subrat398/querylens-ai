@@ -235,3 +235,55 @@ def get_table_preview(db_path: str) -> Dict[str, pd.DataFrame]:
         }
     finally:
         conn.close()
+
+
+def get_dataset_summary(db_path: str) -> Dict[str, object]:
+    """Return lightweight metadata and KPI summary for the workspace header."""
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        tables = [
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"
+            ).fetchall()
+        ]
+        table_meta = []
+        total_rows = 0
+        for name in tables:
+            cnt = int(conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0])
+            cols = [
+                (col[1], col[2] or "TEXT")
+                for col in conn.execute(f'PRAGMA table_info("{name}")').fetchall()
+            ]
+            total_rows += cnt
+            table_meta.append({"name": name, "rows": cnt, "columns": cols})
+
+        kpis: List[Dict[str, str]] = []
+        if {"orders", "products", "customers"}.issubset(set(tables)):
+            row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS order_count,
+                    ROUND(SUM(CASE WHEN status='Completed' THEN revenue ELSE 0 END), 0) AS total_rev,
+                    ROUND(SUM(profit), 0) AS total_profit
+                FROM orders
+                """
+            ).fetchone()
+            kpis = [
+                {"label": "Orders Indexed", "value": f"{int(row[0]):,}", "sub": "450 seeded · 2026 YTD"},
+                {"label": "Completed Revenue", "value": f"${int(row[1]):,}", "sub": "Across 4 global regions"},
+                {"label": "Net Profit", "value": f"${int(row[2]):,}", "sub": "Real-time SQLite ledger"},
+                {"label": "Safety Guardrail", "value": "Read-Only", "sub": "AST check + mode=ro"},
+            ]
+        elif table_meta:
+            t = table_meta[0]
+            kpis = [
+                {"label": "Active Table", "value": t["name"], "sub": "Uploaded CSV dataset"},
+                {"label": "Total Rows", "value": f"{t['rows']:,}", "sub": "Loaded into SQLite"},
+                {"label": "Columns", "value": f"{len(t['columns'])}", "sub": "Auto-typed schema"},
+                {"label": "Safety Guardrail", "value": "Read-Only", "sub": "AST check + mode=ro"},
+            ]
+
+        return {"tables": table_meta, "total_rows": total_rows, "kpis": kpis}
+    finally:
+        conn.close()
