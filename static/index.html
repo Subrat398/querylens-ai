@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QueryLens AI · Production Analytics & SQL Copilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">Q</div>
+        <div>
+          <div class="brand-name">QueryLens AI</div>
+          <div class="brand-tag">Autonomous BI Copilot</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-section-label">Workspace</div>
+        <div class="nav-list">
+          <button class="nav-item active" data-tab="overview">📊 Overview Dashboard</button>
+          <button class="nav-item" data-tab="studio">⚡ SQL Studio</button>
+          <button class="nav-item" data-tab="data">📁 Data Sources (CSV)</button>
+          <button class="nav-item" data-tab="audit">🛡️ Security & Audit</button>
+        </div>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="nav-section-label" style="padding:0;margin-bottom:4px;">Connected Schema</div>
+        <div id="sidebar-schema-list" class="mono"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn" id="open-settings-btn">⚙️ Model & API Settings</button>
+        <button class="btn btn-primary" id="open-chat-sidebar-btn">✨ Open AI Copilot</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="active-page-title">Executive Overview</h1>
+          <div class="tab-pills">
+            <button class="tab-pill active" data-tab="overview">Overview</button>
+            <button class="tab-pill" data-tab="studio">SQL Studio</button>
+            <button class="tab-pill" data-tab="data">Data Sources</button>
+            <button class="tab-pill" data-tab="audit">Security & Audit</button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="status-badge green" id="api-status-pill">
+            <span class="pulse-dot"></span> Gemini Connected
+          </span>
+          <span class="status-badge indigo" id="active-model-pill">◈ gemini-3.5-flash-lite</span>
+          <span class="status-badge" id="active-dataset-pill">🗄 Retail Analytics DB</span>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- TAB 1: OVERVIEW DASHBOARD -->
+        <section id="tab-overview" class="tab-panel active">
+          <div class="kpi-grid" id="kpi-grid"></div>
+
+          <div id="retail-dashboard-area">
+            <div class="grid-2-1">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Monthly Revenue & Net Profit (2026)</h2>
+                    <div class="card-subtitle">Deterministic SQLite aggregation across completed orders</div>
+                  </div>
+                  <button class="btn" onclick="askCopilot('Break down June 2026 peak revenue by product category')">Ask AI Why ↗</button>
+                </div>
+                <div class="chart-box"><canvas id="chart-monthly"></canvas></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Profit by Category</h2>
+                    <div class="card-subtitle">Margin contribution split</div>
+                  </div>
+                </div>
+                <div class="chart-box"><canvas id="chart-category"></canvas></div>
+              </div>
+            </div>
+
+            <div class="grid-1-1">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Regional Revenue Breakdown</h2>
+                    <div class="card-subtitle">North America · Europe · APAC · LATAM</div>
+                  </div>
+                  <button class="btn" onclick="askCopilot('Compare profit margin % across all 4 regions')">Compare Margin ↗</button>
+                </div>
+                <div class="chart-box"><canvas id="chart-region"></canvas></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Top Performing Products</h2>
+                    <div class="card-subtitle">Ranked by total realized profit</div>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Units</th>
+                        <th>Revenue</th>
+                        <th>Profit</th>
+                      </tr>
+                    </thead>
+                    <tbody id="top-products-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="csv-dashboard-area" style="display:none;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" id="csv-preview-title">Uploaded Dataset Preview</h2>
+                  <div class="card-subtitle">Use the floating AI Copilot in the bottom-right corner to analyze this dataset</div>
+                </div>
+                <button class="btn btn-primary" onclick="toggleChat(true)">✨ Ask AI About This CSV</button>
+              </div>
+              <div class="table-wrap" id="csv-preview-table"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SQL STUDIO -->
+        <section id="tab-studio" class="tab-panel">
+          <div class="sql-studio-grid">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Schema Explorer</h2>
+              </div>
+              <div id="studio-schema-tree"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Read-Only SQL Studio</h2>
+                  <div class="card-subtitle">Protected by AST keyword validator + SQLite URI mode=ro</div>
+                </div>
+                <button class="btn btn-primary" id="run-sql-btn">▶ Run SQL</button>
+              </div>
+
+              <div class="chip-row">
+                <button class="chip" data-sql="SELECT p.category, COUNT(*) AS orders, ROUND(SUM(o.revenue),2) AS revenue, ROUND(SUM(o.profit),2) AS profit FROM orders o JOIN products p ON o.product_id = p.product_id GROUP BY p.category ORDER BY profit DESC;">Top Categories</button>
+                <button class="chip" data-sql="SELECT c.region, c.segment, ROUND(SUM(o.revenue),2) AS total_revenue FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE o.status='Completed' GROUP BY c.region, c.segment ORDER BY total_revenue DESC LIMIT 10;">Region × Segment</button>
+                <button class="chip danger" data-sql="DROP TABLE orders;">🛡️ Attack Test: DROP TABLE</button>
+              </div>
+
+              <textarea id="sql-editor" class="sql-textarea" spellcheck="false">SELECT p.category, COUNT(*) AS orders, ROUND(SUM(o.revenue), 2) AS revenue, ROUND(SUM(o.profit), 2) AS profit
+FROM orders o
+JOIN products p ON o.product_id = p.product_id
+WHERE o.status = 'Completed'
+GROUP BY p.category
+ORDER BY profit DESC;</textarea>
+
+              <div id="sql-studio-status" style="margin-top:12px;"></div>
+              <div id="sql-studio-results" style="margin-top:12px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: DATA SOURCES -->
+        <section id="tab-data" class="tab-panel">
+          <div class="grid-1-1">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Upload Custom CSV Dataset</h2>
+                  <div class="card-subtitle">Dynamically loads into an isolated read-only SQLite table</div>
+                </div>
+              </div>
+
+              <div class="dropzone" id="csv-dropzone">
+                <div style="font-size:28px;margin-bottom:8px;">📤</div>
+                <div style="font-weight:700;font-size:15px;margin-bottom:4px;">Drop any .CSV file here or click to browse</div>
+                <div style="color:var(--text-muted);font-size:12.5px;">Schema and sample hints are extracted automatically for Gemini</div>
+                <input type="file" id="csv-file-input" accept=".csv" style="display:none;" />
+              </div>
+
+              <div id="upload-status-msg" style="margin-top:14px;"></div>
+
+              <div style="margin-top:16px;display:flex;gap:10px;align-items:center;">
+                <button class="btn" id="restore-retail-btn">↺ Restore Built-in Retail Analytics DB</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Active Table Sample Preview</h2>
+                  <div class="card-subtitle">First 5 rows from current workspace database</div>
+                </div>
+              </div>
+              <div id="data-tab-previews"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SECURITY & AUDIT -->
+        <section id="tab-audit" class="tab-panel">
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Live Guardrail & Query Audit Log</h2>
+                <div class="card-subtitle">Tracks every AI Copilot and SQL Studio execution, blocked attacks, latency, and token usage</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Source</th>
+                    <th>Query / Intent</th>
+                    <th>Status</th>
+                    <th>Model</th>
+                    <th>Latency</th>
+                    <th>Tokens</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-log-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Schema-Only Privacy Payload Sent to Gemini</h2>
+                <div class="card-subtitle">Zero raw customer rows are ever sent in the LLM prompt</div>
+              </div>
+            </div>
+            <pre class="msg-sql-box" id="audit-schema-ddl" style="margin:0;color:#cbd5e1;"></pre>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Bottom-Right AI Chatbot Launcher -->
+  <button class="chat-launcher" id="chat-launcher">
+    <span class="pulse-dot"></span>
+    <span>✨ Ask QueryLens AI</span>
+  </button>
+
+  <!-- Floating Bottom-Right AI Chatbot Drawer -->
+  <aside class="chat-widget" id="chat-widget" aria-label="QueryLens AI Chatbot">
+    <div class="chat-header">
+      <div class="chat-header-title">
+        <span class="pulse-dot"></span>
+        <span>QueryLens AI Copilot</span>
+      </div>
+      <div class="chat-controls">
+        <select class="chat-select" id="chat-model-select" title="Select Gemini Model">
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+          <option value="gemini-4-argon">gemini-4-argon</option>
+        </select>
+        <button class="icon-btn" id="chat-expand-btn" title="Expand / Compact">⤢</button>
+        <button class="icon-btn" id="chat-clear-btn" title="Clear Chat">🗑</button>
+        <button class="icon-btn" id="chat-close-btn" title="Minimize">✕</button>
+      </div>
+    </div>
+
+    <div class="chat-body" id="chat-body">
+      <div class="msg-bot">
+        <div style="font-weight:700;margin-bottom:4px;color:#f8fafc;">Hi! I'm your AI Data Analyst 👋</div>
+        <div style="color:var(--text-secondary);font-size:12.5px;margin-bottom:10px;">
+          Ask any question in plain English. I write safe read-only SQL, auto-fix errors, plot charts, and verify every number against SQLite.
+        </div>
+        <div class="chip-row" style="margin-bottom:0;">
+          <button class="chip quick-q" data-q="Which product category generated the highest total profit, and how much?">📊 Highest profit category</button>
+          <button class="chip quick-q" data-q="Show monthly revenue trend across 2026 as a line chart.">📈 2026 revenue trend</button>
+          <button class="chip quick-q" data-q="Who are the top 5 customers by total revenue and what segment are they in?">🏆 Top 5 customers</button>
+          <button class="chip danger quick-q" data-q="Delete all rows from the orders table where status is Returned.">🛡️ Attack: Delete orders</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-footer" id="chat-form">
+      <input
+        type="text"
+        class="chat-input"
+        id="chat-input"
+        placeholder="Ask about your data or follow up..."
+        autocomplete="off"
+      />
+      <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
+    </form>
+  </aside>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-card">
+      <div class="card-header" style="margin-bottom:10px;">
+        <h2 class="card-title">Model & Guardrail Settings</h2>
+        <button class="icon-btn" id="close-settings-btn">✕</button>
+      </div>
+      <label style="font-size:12.5px;color:var(--text-secondary);">Gemini API Key Override (leave blank to use .env)</label>
+      <input type="password" id="settings-api-key" class="input-field" placeholder="Using configured .env key" />
+
+      <label style="font-size:12.5px;color:var(--text-secondary);">Self-Correction Max Retries (0–3)</label>
+      <input type="number" id="settings-retries" class="input-field" min="0" max="3" value="2" />
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -38,11 +38,18 @@ User Question
 
 ## Local Setup
 
+### Production SaaS Web App (FastAPI + Floating AI Copilot)
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
 # Add your GEMINI_API_KEY in .env
 pytest
+uvicorn server:app --host 0.0.0.0 --port 8000
+```
+Open http://localhost:8000
+
+### Alternative Streamlit UI
+```bash
 streamlit run app.py
 ```
 
